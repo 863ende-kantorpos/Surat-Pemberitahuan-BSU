@@ -330,12 +330,7 @@
 
         <!-- Tab 3: Google Sheets via Apps Script -->
         <div id="import-panel-google" class="hidden space-y-4">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">URL Web App Google Apps Script</label>
-            <input type="url" id="google-sheets-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono" />
-            <p class="text-[11px] text-slate-500 mt-1">Deploy <code>Code.gs</code> sebagai Web App dengan akses <strong>Anyone</strong>.</p>
-          </div>
-          <button onclick="saveGoogleSheetsUrl()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm transition cursor-pointer">
+          <button onclick="loadGoogleSheetsData()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm transition cursor-pointer">
             Muat Data dari Google Sheets
           </button>
         </div>
@@ -521,7 +516,7 @@
       filterMode: 'all',
       searchQuery: '',
       sourceName: 'Data Sampel BSU 86300',
-      googleSheetsUrl: '',
+      googleSheetsUrl: 'https://script.google.com/macros/s/AKfycbzVI41eqZAPrYzlG1THG1_hF9MUirRGxPuXN4_RWCb3i7BC_w3aNX9Gb2MxGeWvGGetDQ/exec',
       config: {
         orgName: 'TIM PENYALUR BSU - WILAYAH ENDE / FLORES',
         officeCode: 'BSU 86300',
@@ -538,7 +533,27 @@
     // 3. DATA NORMALIZATION & MERGING ENGINE
     // =========================================================================
     function normalizeKey(str) {
-      return String(str || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      return String(str || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^\w]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function compactNormalizeKey(str) {
+      return normalizeKey(str).replace(/\s/g, '');
+    }
+
+    function findMatchingCompanyKey(map, companyName) {
+      const exactKey = normalizeKey(companyName);
+      if (map.has(exactKey)) return exactKey;
+
+      const compactKey = compactNormalizeKey(companyName);
+      for (const key of map.keys()) {
+        if (compactNormalizeKey(key) === compactKey) return key;
+      }
+      return null;
     }
 
     function formatWaNumber(raw) {
@@ -598,7 +613,7 @@
       dbRows.forEach(rec => {
         const compRaw = String(rec.perusahaan || '').trim();
         if (!compRaw) return;
-        const key = normalizeKey(compRaw);
+        const key = findMatchingCompanyKey(map, compRaw) || normalizeKey(compRaw);
 
         if (!map.has(key)) {
           // Jika perusahaan ada di Database tapi belum tercatat di Data_pic
@@ -1368,22 +1383,7 @@
     // 9. INITIALIZATION
     // =========================================================================
     function openGoogleSheetsImport() {
-      openModal('modal-import');
-      switchImportTab('google');
-      document.getElementById('google-sheets-url').value = state.googleSheetsUrl;
-    }
-
-    async function saveGoogleSheetsUrl() {
-      const url = document.getElementById('google-sheets-url').value.trim();
-      if (!url) {
-        showToast('Masukkan URL Web App Google Apps Script terlebih dahulu.', 'warning');
-        return;
-      }
-      state.googleSheetsUrl = url;
-      try {
-        localStorage.setItem('bsu86300_google_sheets_url', url);
-      } catch (_) {}
-      await loadGoogleSheetsData();
+      loadGoogleSheetsData();
     }
 
     async function loadGoogleSheetsData() {
@@ -1448,9 +1448,6 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      try {
-        state.googleSheetsUrl = localStorage.getItem('bsu86300_google_sheets_url') || '';
-      } catch (_) {}
       document.getElementById('search-input').addEventListener('input', (e) => {
         state.searchQuery = e.target.value;
         renderCompanyList();
