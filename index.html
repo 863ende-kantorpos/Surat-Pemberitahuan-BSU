@@ -905,19 +905,19 @@
       // Kop Surat
       try {
         const logoDataUrl = await loadPosindLogoDataUrl();
-        doc.addImage(logoDataUrl, 'PNG', 14, 8, 32, 28);
+        doc.addImage(logoDataUrl, 'PNG', 14, 8, 24, 21);
       } catch (error) {
         console.warn(error.message);
       }
 
-      doc.setFontSize(12);
+      doc.setFontSize(11);
       doc.setTextColor(15, 23, 42);
       doc.setFont('helvetica', 'bold');
-      const titleLines = doc.splitTextToSize(state.config.docTitle, 180);
-      doc.text(titleLines, 105, 22, { align: 'center' });
+      const titleLines = doc.splitTextToSize(state.config.docTitle, 142);
+      doc.text(titleLines, 123, 17, { align: 'center' });
 
       // Garis Pemisah Kop
-      const headerBottomY = 22 + (titleLines.length * 5) + 2;
+      const headerBottomY = Math.max(34, 17 + (titleLines.length * 5) + 6);
       doc.setDrawColor(30, 41, 59);
       doc.setLineWidth(0.6);
       doc.line(14, headerBottomY, 196, headerBottomY);
@@ -1029,10 +1029,8 @@
       doc.setFont('helvetica', 'bold');
       doc.text('SATGAS Penyalur BSU', 162, afterTableY + 5, { align: 'center' });
       doc.text('Kantor Pos Ende 86300', 162, afterTableY + 10, { align: 'center' });
-      doc.setLineWidth(0.35);
-      doc.setLineDashPattern([1, 1], 0);
+      doc.setLineWidth(0.25);
       doc.line(135, afterTableY + 23, 189, afterTableY + 23);
-      doc.setLineDashPattern([], 0);
 
       return doc;
     }
@@ -1047,11 +1045,17 @@
     async function downloadCurrentPDF() {
       const comp = state.companies[state.selectedIndex];
       if (!comp) return;
-      const doc = await createPdfDocForCompany(comp);
-      const filename = `BSU86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
-      doc.save(filename);
-      showToast(`PDF berhasil diunduh: ${filename}`, 'success');
-      return filename;
+      try {
+        const doc = await createPdfDocForCompany(comp);
+        const filename = `BSU86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+        doc.save(filename);
+        showToast(`PDF berhasil diunduh: ${filename}`, 'success');
+        return filename;
+      } catch (error) {
+        console.error('Gagal membuat PDF:', error);
+        showToast('Gagal membuat PDF. Silakan muat ulang halaman lalu coba lagi.', 'error');
+        return null;
+      }
     }
 
     async function downloadAllZip() {
@@ -1112,6 +1116,7 @@
 
       // 1. Unduh file PDF ke perangkat pengguna terlebih dahulu
       const filename = await downloadCurrentPDF();
+      if (!filename) return;
 
       // 2. Siapkan link WhatsApp dengan teks pesan otomatis
       const message = buildWaMessage(comp);
